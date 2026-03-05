@@ -6,6 +6,7 @@
    Change Logs:
    Date             Author          Notes
    2026-02-11       CDT             First version
+   2026-03-05       CDT             Zero-copy ping-pong buffer optimization
  @endverbatim
  *******************************************************************************
  */
@@ -29,38 +30,34 @@
 #define MAX_FRAME_COUNT (236030UL)
 
 #define ADC_DMA_FRAME_WORDS (5118UL)
-#define SD_BUF_U32_SIZE (SD_BUFFER_SIZE / 4UL)
 
-#define CCMRAM_BASE_ADDR (0x10000000UL)
-#define CCM_PTR_0 ((uint32_t *)CCMRAM_BASE_ADDR)
-#define CCM_PTR_1 ((uint32_t *)(CCMRAM_BASE_ADDR + SD_BUFFER_SIZE))
+/* ---- 4-buffer zero-copy ping-pong scheme ----
+ * Buffer[0] <-- ADC DMA filling
+ * Buffer[1] <-- stamping frame number, queued for SD
+ * Buffer[2] <-- SD DMA writing to card
+ * Buffer[3] <-- spare (allows ADC to keep sampling without drops)
+ */
+#define FRAME_BUF_COUNT (4U)
 
 /*******************************************************************************
  * Local variable definitions ('static')
  ******************************************************************************/
-static uint16_t m_au16AdcDmaBuf[2][ADC_DMA_FRAME_WORDS] __attribute__((aligned(4)));
-static uint32_t m_au32SdBuf0[SD_BUF_U32_SIZE] __attribute__((aligned(4)));
-static uint32_t m_au32SdBuf1[SD_BUF_U32_SIZE] __attribute__((aligned(4)));
-static uint32_t *m_apu32SdPool[2] = {m_au32SdBuf0, m_au32SdBuf1};
+/* 4 unified frame buffers – ADC DMA writes directly here, SD DMA reads from here */
+static uint8_t m_au8FrameBuf[FRAME_BUF_COUNT][SD_BUFFER_SIZE] __attribute__((aligned(4)));
 
-static volatile uint8_t m_u8CcmFullCount = 0U; /* CCM缓冲区已填充的个数 (0~2) */
-static volatile uint8_t m_u8CcmWriteIdx = 0U;  /* CCM缓冲区写入索引 (乒乓切换 0/1) */
-static volatile uint8_t m_u8CcmReadIdx = 0U;   /* CCM缓冲区读出索引 (乒乓切换 0/1) */
+/* Ring-buffer indices into m_au8FrameBuf[] */
+static volatile uint8_t m_u8AdcFillIdx = 0U; /* ADC DMA is currently filling this buffer  */
+static volatile uint8_t m_u8QueueHead = 0U;  /* next buffer for SD DMA to write            */
+static volatile uint8_t m_u8QueueCount = 0U; /* how many buffers are filled & waiting for SD */
 
-static volatile uint8_t m_u8WriteIdx = 0U;  /* SD缓冲池写入索引 (乒乓切换 0/1) */
-static volatile uint8_t m_u8ReadIdx = 0U;   /* SD缓冲池读出索引 (乒乓切换 0/1) */
-static volatile uint8_t m_u8BusyCount = 0U; /* SD缓冲池中待写入SD卡的帧数 (0~2) */
+static volatile uint8_t m_u8SdIsBusy = 0U;     /* SD card DMA write in progress */
+static volatile uint8_t m_u8AdcDataReady = 0U; /* ADC DMA transfer complete flag */
 
-static volatile uint8_t m_u8SdIsBusy = 0U;     /* SD卡DMA写入忙标志 */
-static volatile uint8_t m_u8AdcDataReady = 0U; /* ADC DMA采集完成标志 */
-static volatile uint8_t m_u8AdcFillIdx = 0U;   /* ADC DMA当前填充的缓冲区索引 (0/1) */
-static volatile uint8_t m_u8AdcReadyIdx = 0U;  /* ADC DMA已就绪可读的缓冲区索引 (0/1) */
-
-static volatile uint32_t m_u32FrameCounter = 0UL;     /* 已成功写入SD卡的总帧数 */
-static volatile uint32_t m_u32DroppedFrames = 0UL;    /* 丢弃的帧数（缓冲区满时） */
-static volatile uint32_t m_u32SuccessfulFrames = 0UL; /* SD卡DMA写入成功的帧数 */
-static volatile uint32_t m_u32NextWriteBlock = 1UL;   /* SD卡下一次写入的起始块地址 */
-static uint32_t m_u32LastPrintFrame = 0UL;            /* 上次打印状态时的帧号（防重复打印） */
+static volatile uint32_t m_u32FrameCounter = 0UL;     /* total frames written to SD         */
+static volatile uint32_t m_u32DroppedFrames = 0UL;    /* frames dropped (all buffers full)   */
+static volatile uint32_t m_u32SuccessfulFrames = 0UL; /* SD DMA write successes              */
+static volatile uint32_t m_u32NextWriteBlock = 1UL;   /* next SD block address               */
+static uint32_t m_u32LastPrintFrame = 0UL;            /* last frame number for status print  */
 
 /*******************************************************************************
  * Local function prototypes ('static')
@@ -71,7 +68,7 @@ static void Process_SD_Data(void);
 static void Start_Next_SD_Write(void);
 static void Poll_AdcDma(void);
 static void Poll_SdDma(void);
-static void Pack_AdcFrame_To_SdBuf(const uint16_t *pu16Src, uint32_t *pu32Dst, uint32_t u32FrameNo);
+static void Stamp_FrameTail(uint8_t *pu8Buf, uint32_t u32FrameNo);
 void system_stop(void);
 
 /*******************************************************************************
@@ -126,74 +123,73 @@ static void App_PortCfg(void)
 {
 }
 
-/*ADC buffer pack*/
-static void Pack_AdcFrame_To_SdBuf(const uint16_t *pu16Src, uint32_t *pu32Dst, uint32_t u32FrameNo)
+/**
+ * @brief  Stamp frame number and end-marker at the tail of a frame buffer
+ *         (right after the ADC data region).  No memcpy needed – data is
+ *         already in place from ADC DMA.
+ * @param  pu8Buf     Pointer to the frame buffer (SD_BUFFER_SIZE bytes)
+ * @param  u32FrameNo Frame sequence number
+ */
+static void Stamp_FrameTail(uint8_t *pu8Buf, uint32_t u32FrameNo)
 {
     uint32_t *pu32Tail;
 
-    memcpy(pu32Dst, pu16Src, ADC_DMA_FRAME_WORDS * 2UL);
-
-    pu32Tail = (uint32_t *)((uint8_t *)pu32Dst + ADC_DMA_FRAME_WORDS * 2UL);
+    /* ADC data occupies the first ADC_DMA_FRAME_WORDS * 2 bytes */
+    pu32Tail = (uint32_t *)(pu8Buf + ADC_DMA_FRAME_WORDS * 2UL);
     pu32Tail[0] = u32FrameNo;
     pu32Tail[1] = 0x0D0A0000UL;
 }
 
+/**
+ * @brief  Called when ADC DMA has finished filling a buffer.
+ *         Stamps the frame tail in-place and enqueues the buffer for SD write.
+ */
 static void Process_SD_Data(void)
 {
-    uint32_t *pu32ActiveSdBuf;
-    const uint16_t *pu16AdcSrc;
+    uint8_t u8DoneIdx;
 
     m_u8AdcDataReady = 0U;
-    pu16AdcSrc = m_au16AdcDmaBuf[m_u8AdcReadyIdx];
 
-    if (m_u8BusyCount >= 2U)
-    {
-        if (m_u8CcmFullCount < 2U)
-        {
-            uint32_t *pu32CcmDst = (m_u8CcmWriteIdx == 0U) ? CCM_PTR_0 : CCM_PTR_1;
-            Pack_AdcFrame_To_SdBuf(pu16AdcSrc, pu32CcmDst, m_u32FrameCounter);
-            m_u8CcmWriteIdx = (uint8_t)((m_u8CcmWriteIdx + 1U) % 2U);
-            m_u8CcmFullCount++;
-        }
-        else
-        {
-            m_u32DroppedFrames++;
-        }
-        return;
-    }
+    /* The buffer that just finished filling is the one BEFORE the current fill index
+       (since Poll_AdcDma already advanced m_u8AdcFillIdx). We compute it: */
+    u8DoneIdx = (uint8_t)((m_u8AdcFillIdx + FRAME_BUF_COUNT - 1U) % FRAME_BUF_COUNT);
 
-    pu32ActiveSdBuf = m_apu32SdPool[m_u8WriteIdx];
-    Pack_AdcFrame_To_SdBuf(pu16AdcSrc, pu32ActiveSdBuf, m_u32FrameCounter);
+    /* Stamp frame number & end marker directly in the buffer (zero-copy!) */
+    Stamp_FrameTail(m_au8FrameBuf[u8DoneIdx], m_u32FrameCounter);
 
+    /* Enqueue this buffer for SD write */
     __disable_irq();
-    m_u8WriteIdx = (uint8_t)((m_u8WriteIdx + 1U) % 2U);
-    m_u8BusyCount++;
+    m_u8QueueCount++;
     __enable_irq();
 
+    /* Kick SD write if idle */
     if (0U == m_u8SdIsBusy)
     {
         Start_Next_SD_Write();
     }
 }
 
+/**
+ * @brief  Start writing the next queued frame buffer to SD card via DMA.
+ */
 static void Start_Next_SD_Write(void)
 {
-    uint8_t u8LocalReadIdx;
+    uint8_t u8Idx;
     uint32_t u32BlockAddr;
 
-    if ((0U == m_u8BusyCount) || (0U != m_u8SdIsBusy))
+    if ((0U == m_u8QueueCount) || (0U != m_u8SdIsBusy))
     {
         return;
     }
 
     __disable_irq();
-    u8LocalReadIdx = m_u8ReadIdx;
+    u8Idx = m_u8QueueHead;
     u32BlockAddr = m_u32NextWriteBlock;
     __enable_irq();
 
     m_u8SdIsBusy = 1U;
     if (LL_OK == SdCard_WriteBlocksDMA(u32BlockAddr, (uint16_t)SD_BLOCK_COUNT_PER_FRAME,
-                                       (uint8_t *)m_apu32SdPool[u8LocalReadIdx]))
+                                       m_au8FrameBuf[u8Idx]))
     {
         m_u32NextWriteBlock += SD_BLOCK_COUNT_PER_FRAME;
     }
@@ -204,21 +200,48 @@ static void Start_Next_SD_Write(void)
     }
 }
 
+/**
+ * @brief  Poll ADC DMA transfer-complete flag.
+ *         On completion, advance the fill index to the next free buffer and
+ *         re-arm ADC DMA to fill it directly (zero-copy).
+ */
 static void Poll_AdcDma(void)
 {
+    uint8_t u8NextIdx;
+
     if (SET == ADC_DMA_IsTransferComplete())
     {
         ADC_DMA_ClearTransferCompleteFlag();
 
-        m_u8AdcReadyIdx = m_u8AdcFillIdx;
+        /* Compute next fill index */
+        u8NextIdx = (uint8_t)((m_u8AdcFillIdx + 1U) % FRAME_BUF_COUNT);
+
+        /* Check if next buffer is free (not queued for SD or being written) */
+        if (m_u8QueueCount >= (FRAME_BUF_COUNT - 1U))
+        {
+            /* All other buffers are occupied – we must drop this upcoming frame.
+               Re-arm DMA to the SAME buffer (overwrite it) so hardware doesn't stall. */
+            m_u32DroppedFrames++;
+            (void)ADC_DMA_Start((uint16_t *)m_au8FrameBuf[m_u8AdcFillIdx],
+                                (uint16_t)ADC_DMA_FRAME_WORDS);
+            return; /* Don't set AdcDataReady since we're reusing the buffer */
+        }
+
+        /* Mark data ready for processing */
         m_u8AdcDataReady = 1U;
         DDL_Printf("m_u8AdcDataReady\n");
 
-        m_u8AdcFillIdx = (uint8_t)((m_u8AdcFillIdx + 1U) % 2U);
-        (void)ADC_DMA_Start(m_au16AdcDmaBuf[m_u8AdcFillIdx], (uint16_t)ADC_DMA_FRAME_WORDS);
+        /* Advance fill index and start ADC DMA into the next buffer */
+        m_u8AdcFillIdx = u8NextIdx;
+        (void)ADC_DMA_Start((uint16_t *)m_au8FrameBuf[m_u8AdcFillIdx],
+                            (uint16_t)ADC_DMA_FRAME_WORDS);
     }
 }
 
+/**
+ * @brief  Poll SD card DMA write status.
+ *         On completion, release the written buffer back to the free pool.
+ */
 static void Poll_SdDma(void)
 {
     if (0U == m_u8SdIsBusy)
@@ -231,6 +254,15 @@ static void Poll_SdDma(void)
         SdCard_ClearDmaState();
         m_u8SdIsBusy = 0U;
         m_u32DroppedFrames++;
+
+        /* Release the buffer even on error so we don't deadlock */
+        __disable_irq();
+        m_u8QueueHead = (uint8_t)((m_u8QueueHead + 1U) % FRAME_BUF_COUNT);
+        if (m_u8QueueCount > 0U)
+        {
+            m_u8QueueCount--;
+        }
+        __enable_irq();
         return;
     }
 
@@ -241,10 +273,10 @@ static void Poll_SdDma(void)
         m_u32SuccessfulFrames++;
 
         __disable_irq();
-        m_u8ReadIdx = (uint8_t)((m_u8ReadIdx + 1U) % 2U);
-        if (m_u8BusyCount > 0U)
+        m_u8QueueHead = (uint8_t)((m_u8QueueHead + 1U) % FRAME_BUF_COUNT);
+        if (m_u8QueueCount > 0U)
         {
-            m_u8BusyCount--;
+            m_u8QueueCount--;
         }
         m_u32FrameCounter++;
         __enable_irq();
@@ -284,7 +316,9 @@ int32_t main(void)
 
     SdCard_ClearDmaState();
 
-    if (LL_OK != ADC_DMA_Start(m_au16AdcDmaBuf[m_u8AdcFillIdx], (uint16_t)ADC_DMA_FRAME_WORDS))
+    /* Start ADC DMA – fills directly into the first frame buffer (zero-copy) */
+    if (LL_OK != ADC_DMA_Start((uint16_t *)m_au8FrameBuf[m_u8AdcFillIdx],
+                               (uint16_t)ADC_DMA_FRAME_WORDS))
     {
         DDL_Printf("ADC DMA start failed\r\n");
         system_stop();
@@ -297,7 +331,7 @@ int32_t main(void)
     }
 
     LL_PERIPH_WP(LL_PERIPH_ALL);
-    DDL_Printf("SD starts recording (HC32 mode)\r\n");
+    DDL_Printf("SD starts recording (HC32 zero-copy mode)\r\n");
 
     for (;;)
     {
@@ -308,26 +342,10 @@ int32_t main(void)
             Process_SD_Data();
         }
 
-        if ((m_u8CcmFullCount > 0U) && (m_u8BusyCount < 2U) && (0U == m_u8SdIsBusy))
-        {
-            uint32_t *pu32Src = (m_u8CcmReadIdx == 0U) ? CCM_PTR_0 : CCM_PTR_1;
-            uint32_t *pu32Dst = m_apu32SdPool[m_u8WriteIdx];
-
-            memcpy(pu32Dst, pu32Src, SD_BUFFER_SIZE);
-
-            __disable_irq();
-            m_u8WriteIdx = (uint8_t)((m_u8WriteIdx + 1U) % 2U);
-            m_u8BusyCount++;
-            m_u8CcmReadIdx = (uint8_t)((m_u8CcmReadIdx + 1U) % 2U);
-            m_u8CcmFullCount--;
-            __enable_irq();
-
-            Start_Next_SD_Write();
-        }
-
         Poll_SdDma();
 
-        if ((0U == m_u8SdIsBusy) && (m_u8BusyCount > 0U))
+        /* If SD is idle and there are queued frames, start the next write */
+        if ((0U == m_u8SdIsBusy) && (m_u8QueueCount > 0U))
         {
             Start_Next_SD_Write();
         }
@@ -335,9 +353,9 @@ int32_t main(void)
         if ((m_u32FrameCounter > 0UL) && ((m_u32FrameCounter % 50UL) == 0UL) &&
             (m_u32FrameCounter != m_u32LastPrintFrame))
         {
-            DDL_Printf("F:%lu S:%lu D:%lu Q:%u CCM:%u\r\n",
+            DDL_Printf("F:%lu S:%lu D:%lu Q:%u\r\n",
                        m_u32FrameCounter, m_u32SuccessfulFrames, m_u32DroppedFrames,
-                       m_u8BusyCount, m_u8CcmFullCount);
+                       m_u8QueueCount);
             m_u32LastPrintFrame = m_u32FrameCounter;
         }
 
