@@ -1,0 +1,39 @@
+# dot files
+/.vscode/launch.json
+/.settings
+/.eide/log
+/.eide.usr.ctx.json
+
+# project out
+/build
+/bin
+/obj
+/out
+/output
+
+# eide template
+*.ept
+*.eide-template
+
+# Keil MDK
+*.uvguix.*
+*.bak
+*.lst
+*.o
+*.d
+*.crf
+*.dep
+*.htm
+*.lnp
+*.sct
+*.map
+*.axf
+*.hex
+*.elf
+*.lib
+JLinkLog.txt
+JLinkSettings.ini
+
+# pack cache (large files)
+/.pack
+/.cmsis
