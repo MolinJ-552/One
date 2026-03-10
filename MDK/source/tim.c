@@ -4,8 +4,9 @@
 #define TIM4_CLK_ENABLE() (FCG_Fcg2PeriphClockCmd(FCG2_PERIPH_TMR4_1, ENABLE))
 
 #define TIM4_COUNT_CLK_DIV (TMR4_CLK_DIV8)
-#define TIM4_PERIOD_VALUE (625U)
-#define TIM4_SCMP0_VALUE (625U)
+#define TIM4_PERIOD_VALUE (125U)
+/* SCMP must be within counter range [0, PERIOD-1], otherwise compare event may never occur */
+#define TIM4_SCMP0_VALUE (124U)
 
 void TIM_Config(void)
 {

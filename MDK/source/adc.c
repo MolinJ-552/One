@@ -47,6 +47,7 @@
 static uint16_t *m_pu16DmaDest = NULL;
 static uint16_t m_u16DmaSampleCount = 0U;
 static volatile uint8_t m_u8DmaTcFlag = 0U; /* DMA 传输完成中断标志 */
+static uint8_t m_u8TcHwWarned = 0U;         /* 仅打印一次硬件TC回退提示 */
 static void ADC_DMA_TC_IrqCallback(void);
 
 /**
@@ -172,6 +173,7 @@ int32_t ADC_DMA_Start(uint16_t *pu16Dest, uint16_t u16SampleCount)
         m_pu16DmaDest = pu16Dest;
         m_u16DmaSampleCount = u16SampleCount;
         m_u8DmaTcFlag = 0U; /* 清除中断标志 */
+        m_u8TcHwWarned = 0U;
 
         (void)DMA_ChCmd(ADC_DMA_UNIT, ADC_DMA_CH, DISABLE);
         DMA_ClearTransCompleteStatus(ADC_DMA_UNIT, DMA_FLAG_TC_CH0);
@@ -208,7 +210,11 @@ en_flag_status_t ADC_DMA_IsTransferComplete(void)
     /* 备用：检查硬件标志位 (诊断用，证明DMA传输是否完成但中断未触发) */
     if (SET == DMA_GetTransCompleteStatus(ADC_DMA_UNIT, DMA_FLAG_TC_CH0))
     {
-        DDL_Printf("TC_HW!\r\n"); /* 硬件标志置位但中断未触发 */
+        if (0U == m_u8TcHwWarned)
+        {
+            // DDL_Printf("ADC DMA TC by HW flag (IRQ not hit)\r\n");
+            m_u8TcHwWarned = 1U;
+        }
         return SET;
     }
     return RESET;

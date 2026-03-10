@@ -28,6 +28,7 @@
 #define SD_BUFFER_SIZE (10752UL) /* ceil((5118*2+8)/512)*512 = 21 blocks */
 #define SD_BLOCK_COUNT_PER_FRAME (SD_BUFFER_SIZE / SD_BLOCK_SIZE)
 #define MAX_FRAME_COUNT (236030UL)
+#define RATE_PRINT_INTERVAL_MS (1000UL)
 
 #define ADC_DMA_FRAME_WORDS (5118UL)
 
@@ -58,6 +59,8 @@ static volatile uint32_t m_u32DroppedFrames = 0UL;    /* frames dropped (all buf
 static volatile uint32_t m_u32SuccessfulFrames = 0UL; /* SD DMA write successes              */
 static volatile uint32_t m_u32NextWriteBlock = 1UL;   /* next SD block address               */
 static uint32_t m_u32LastPrintFrame = 0UL;            /* last frame number for status print  */
+static uint32_t m_u32LastRateTick = 0UL;
+static uint32_t m_u32LastRateFrame = 0UL;
 
 /*******************************************************************************
  * Local function prototypes ('static')
@@ -69,7 +72,13 @@ static void Start_Next_SD_Write(void);
 static void Poll_AdcDma(void);
 static void Poll_SdDma(void);
 static void Stamp_FrameTail(uint8_t *pu8Buf, uint32_t u32FrameNo);
+static void Print_SdRate(void);
 void system_stop(void);
+
+void SysTick_Handler(void)
+{
+    SysTick_IncTick();
+}
 
 /*******************************************************************************
  * Function implementation - global ('extern') and local ('static')
@@ -229,7 +238,6 @@ static void Poll_AdcDma(void)
 
         /* Mark data ready for processing */
         m_u8AdcDataReady = 1U;
-        DDL_Printf("m_u8AdcDataReady\n");
 
         /* Advance fill index and start ADC DMA into the next buffer */
         m_u8AdcFillIdx = u8NextIdx;
@@ -283,6 +291,26 @@ static void Poll_SdDma(void)
     }
 }
 
+static void Print_SdRate(void)
+{
+    uint32_t u32NowTick = SysTick_GetTick();
+    uint32_t u32Elapsed = u32NowTick - m_u32LastRateTick;
+
+    if (u32Elapsed >= RATE_PRINT_INTERVAL_MS)
+    {
+        uint32_t u32FrameDelta = m_u32FrameCounter - m_u32LastRateFrame;
+        uint32_t u32BytesPerSec = (u32FrameDelta * SD_BUFFER_SIZE * 1000UL) / u32Elapsed;
+        uint32_t u32KiBpsX100 = (u32BytesPerSec * 100UL) / 1024UL;
+
+        DDL_Printf("SDIO Rate: %lu.%02lu KiB/s (%lu B/s) F:%lu D:%lu Q:%u\r\n",
+                   (u32KiBpsX100 / 100UL), (u32KiBpsX100 % 100UL), u32BytesPerSec,
+                   m_u32FrameCounter, m_u32DroppedFrames, m_u8QueueCount);
+
+        m_u32LastRateTick = u32NowTick;
+        m_u32LastRateFrame = m_u32FrameCounter;
+    }
+}
+
 void system_stop(void)
 {
     TMR4_Stop(CM_TMR4_1);
@@ -303,6 +331,13 @@ int32_t main(void)
     App_PortCfg();
 
     USART_Init();
+
+    if (LL_OK != SysTick_Init(1000UL))
+    {
+        DDL_Printf("SysTick init failed\r\n");
+        system_stop();
+    }
+
     TIM_Config();
     ADC_Config();
     ADC_DMA_Config();
@@ -333,6 +368,9 @@ int32_t main(void)
     LL_PERIPH_WP(LL_PERIPH_ALL);
     DDL_Printf("SD starts recording (HC32 zero-copy mode)\r\n");
 
+    m_u32LastRateTick = SysTick_GetTick();
+    m_u32LastRateFrame = m_u32FrameCounter;
+
     for (;;)
     {
         Poll_AdcDma();
@@ -349,6 +387,8 @@ int32_t main(void)
         {
             Start_Next_SD_Write();
         }
+
+        Print_SdRate();
 
         if ((m_u32FrameCounter > 0UL) && ((m_u32FrameCounter % 50UL) == 0UL) &&
             (m_u32FrameCounter != m_u32LastPrintFrame))
