@@ -1,0 +1,20 @@
+文章浏览阅读995次，点赞7次，收藏6次。HC32 功能复用说明_hc32f460数据手册
+HC32F460系列是基于ARM Cortex-M4架构的32位微控制器，具有250DMIPS性能，支持多种外设和通信接口。其内置512KB Flash和192KB SRAM，具备低功耗模式和多种定时器、ADC等功能，适合多种应用场景。该系列产品由华大半导体有限公司提供，用户需自行承担使用责任。
+1.4.6 初始化配置(ICG) 芯片复位解除后,硬件电路会读取FLASH 地址0x0000_0400~0x0000_041F(其中0x0000_0408~0x0000_041F 为预留功能地址,该24byte 地址需要用户设定全1以确保证芯片动作正常)把数据加载到初始化配置寄存器,用户需要编程或擦除FLASH 扇区0来修改初始化配置寄存器。
+8aa3c/华大半导体HC32F460系列数据手册.pdf-代码预览-可帮助开发人员获取华大MCU hc32f460系列微控制器的技术参考资料，用于硬件设计和软件编程。项目提供数据手册下载，包含硬件架构、功能特性、引脚定义等全面技术规格，适用于硬件工程师和嵌入式开发人员。
+本文还有配套的精品资源，点击获取 简介：本文深入探讨了华大芯片HC32F460高性能、低功耗Cortex-M4单片机的驱动库及例程，旨在帮助开发者深入理解并应用该芯片。 HC32F460具有丰富的外设接口和驱动库，覆盖所有外设功能。
+HC32F460 ⚫ ARMv7-M 架构 32bit Cortex-M4 CPU 集成FPU、 MPU，支持 SIMD指令的 DSP，及CoreSight标准调试 单元 。 最高工作主频200MHz Flash加速 单元实现 0-wait程序 执行达到 250DMIPS或 680Coremarks的运算性能 ⚫ 内置存储器 - 最大 512KByte的 Flash memory，支持安全保护及数据加密 *1
+文章浏览阅读1.0k次，点赞3次，收藏6次。华大MCU hc32f460系列数据手册：嵌入式开发的必备宝典 【下载地址】华大MCUhc32f460系列数据手册分享 本仓库提供华大MCU hc32f460系列的数据手册下载。该数据手册详细介绍了hc32f460系列微控制器的硬件架构、功能特性、引脚定义、电气特性、编程接口、外设配置等 ...
+1.4.6 初始化配置(ICG) 芯片复位解除后,硬件电路会读取FLASH 地址0x00000400H~0x0000041FH(其中0x00000408~0x0000041F 为预留功能地址,该24byte 地址需要用户设定全1以确保证芯 片动作正常)把数据加载到初始化配置寄存器,用户需要编程或擦除FLASH 扇区0来 修改初始化配置寄存器。
+★ 小华半导体有限公司（以下简称：&quot;XHSC&quot;）保留随时更改、更正、增强、修改小华半导体产品和/ 或本文档的权利，恕不另行通知。 用户可在下单前获取最新相关信息。 XHSC产品依据购销基本合同中 载明的销售条款和条件进行销售。 ★ 客户应针对您的应用选择合适的XHSC产品，并设计、验证和 ...
+1.4.6 初始化配置(ICG) 芯片复位解除后,硬件电路会读取FLASH 地址0x0000_0400~0x0000_041F(其中0x0000_0408~0x0000_041F 为预留功能地址,该24byte 地址需要用户设定全1以确保证芯片动作正常)把数据加载到初始化配置寄存器,用户需要编程或擦除FLASH 扇区0来修改初始化配置寄存器。
+History History 2217 lines (2006 loc) · 94.2 KB main CentauriCarbon2 / lib / hc32f460 / driver / src / hc32f460_sdioc.c File metadata and controls Code Blame 2217 ...
+HC32F460 32-bit Microcontroller datasheet by XHSC. View pinout, features, specifications.
+The HC32F460 series of 32-bit ARM® Cortex®-M4 microcontrollers are high-performance, low-power 32-bit MCUs launched by Huada MCU. This series of MCUs adopts the ARMv7-M architecture, with a maximum operating frequency of 168MHz and a Flash acceleration unit that achieves 0-wait program execution, achieving an operating performance of 210DMPIS or 485Coremarks.
+Perform MAC lookup and vendor lookup for free with our MAC address checker! Enter MAC address/OUI to find vendor details, or vice versa.
+Identify the vendor of your network devices! Find the company that manufactured a network card with this MAC address (OUI) lookup tool.
+Keil MDK and Keil Studio. As flexible as you are: from cloud to desktop, from CLI to GUI, running on macOS, Linux, and Windows
+Enter a MAC address (or OUI) to lookup the device manufacturer, including city, state and zip code. Search across a public database of 30,000+ vendors!
+The HC32F460 device family contains an ARM Cortex-M4 processor, running up to 200 MHz with a versatile set of on-chip peripherals.
+History History 554 lines (492 loc) · 27.2 KB main CentauriCarbon2 / lib / hc32f460 / driver / inc / hc32f460_sdioc.h File metadata and controls Code Blame 554 lines ...
+History History 2217 lines (2006 loc) · 96.3 KB master klipper_idex / lib / hc32f460 / driver / src / hc32f460_sdioc.c File metadata and controls Code Blame 2217 ...

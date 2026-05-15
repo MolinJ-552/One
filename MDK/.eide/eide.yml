@@ -1,0 +1,459 @@
+version: "4.1"
+name: NewProject
+type: ARM
+deviceName: null
+packDir: .pack/HDSC/HC32F460.1.0.12
+srcDirs: []
+virtualFolder:
+  name: <virtual_root>
+  files: []
+  folders:
+    - name: common
+      files:
+        - path: startup_hc32f460.s
+        - path: common/system_hc32f460.c
+      folders: []
+    - name: source
+      files:
+        - path: source/main.c
+        - path: source/usart.c
+        - path: source/adc.c
+        - path: source/SD.c
+        - path: source/tim.c
+        - path: source/bsp_sd.c
+        - path: source/gpio.c
+        - path: source/SDIOC_2.c
+        - path: source/SDIOC_2.h
+      folders: []
+    - name: hardware
+      files:
+        - path: hardware/CH346.c
+        - path: hardware/CH346.h
+      folders: []
+    - name: driver
+      files:
+        - path: driver/src/hc32_ll.c
+        - path: driver/src/hc32_ll_adc.c
+        - path: driver/src/hc32_ll_aes.c
+        - path: driver/src/hc32_ll_aos.c
+        - path: driver/src/hc32_ll_can.c
+        - path: driver/src/hc32_ll_clk.c
+        - path: driver/src/hc32_ll_cmp.c
+        - path: driver/src/hc32_ll_crc.c
+        - path: driver/src/hc32_ll_dbgc.c
+        - path: driver/src/hc32_ll_dcu.c
+        - path: driver/src/hc32_ll_dma.c
+        - path: driver/src/hc32_ll_efm.c
+        - path: driver/src/hc32_ll_emb.c
+        - path: driver/src/hc32_ll_event_port.c
+        - path: driver/src/hc32_ll_fcg.c
+        - path: driver/src/hc32_ll_fcm.c
+        - path: driver/src/hc32_ll_gpio.c
+        - path: driver/src/hc32_ll_hash.c
+        - path: driver/src/hc32_ll_i2c.c
+        - path: driver/src/hc32_ll_i2s.c
+        - path: driver/src/hc32_ll_icg.c
+        - path: driver/src/hc32_ll_interrupts.c
+        - path: driver/src/hc32_ll_keyscan.c
+        - path: driver/src/hc32_ll_mpu.c
+        - path: driver/src/hc32_ll_ots.c
+        - path: driver/src/hc32_ll_pwc.c
+        - path: driver/src/hc32_ll_qspi.c
+        - path: driver/src/hc32_ll_rmu.c
+        - path: driver/src/hc32_ll_rtc.c
+        - path: driver/src/hc32_ll_sdioc.c
+        - path: driver/src/hc32_ll_spi.c
+        - path: driver/src/hc32_ll_sram.c
+        - path: driver/src/hc32_ll_swdt.c
+        - path: driver/src/hc32_ll_tmr0.c
+        - path: driver/src/hc32_ll_tmr4.c
+        - path: driver/src/hc32_ll_tmr6.c
+        - path: driver/src/hc32_ll_tmra.c
+        - path: driver/src/hc32_ll_trng.c
+        - path: driver/src/hc32_ll_usart.c
+        - path: driver/src/hc32_ll_usb.c
+        - path: driver/src/hc32_ll_utility.c
+        - path: driver/src/hc32_ll_wdt.c
+        - path: driver/src/hc32f460_ll_interrupts_share.c
+        - path: driver/src/usb_bsp.c
+      folders: []
+    - name: middleware
+      files:
+        - path: middleware/usb/usb_host_lib/host_core/usb_host_cfgch.c
+        - path: middleware/usb/usb_host_lib/host_core/usb_host_core.c
+        - path: middleware/usb/usb_host_lib/host_core/usb_host_ctrltrans.c
+        - path: middleware/usb/usb_host_lib/host_core/usb_host_driver.c
+        - path: middleware/usb/usb_host_lib/host_core/usb_host_int.c
+        - path: middleware/usb/usb_host_lib/host_core/usb_host_stdreq.c
+        - path: middleware/usb/usb_device_lib/device_core/usb_dev_core.c
+        - path: middleware/usb/usb_device_lib/device_core/usb_dev_ctrleptrans.c
+        - path: middleware/usb/usb_device_lib/device_core/usb_dev_driver.c
+        - path: middleware/usb/usb_device_lib/device_core/usb_dev_int.c
+        - path: middleware/usb/usb_device_lib/device_core/usb_dev_stdreq.c
+      folders: []
+dependenceList: []
+outDir: build
+miscInfo:
+  uid: 65615c8487f188f7efc55b6bfe9d6670
+targets:
+  NewProject_Debug:
+    cppPreprocessAttrs:
+      defineList:
+        - __DEBUG
+        - HC32F460
+        - USE_DDL_DRIVER
+      incList:
+        - .
+        - common
+        - source
+        - driver/inc
+        - driver/bsp/ev_hc32f460_lqfp100_v2
+        - middleware/usb/usb_host_lib/host_core
+        - middleware/usb/usb_device_lib/device_core
+        - ../../../HC32F460_DDL_Rev3.3.0/HC32F460_DDL_Rev3.3.0/midwares/hc32/usb
+        - hardware
+        - .cmsis/include
+        - RTE/_NewProject_Debug
+      libList: []
+    excludeList: []
+    settings: {}
+    toolchain: AC5
+    toolchainConfigMap:
+      AC5:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options:
+          version: 4
+          afterBuildTasks: []
+          asm-compiler:
+            defines: []
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            CXX_FLAGS: --diag_suppress=1 --diag_suppress=1295
+            C_FLAGS: --diag_suppress=1 --diag_suppress=1295
+            c99-mode: true
+            one-elf-section-per-function: true
+            optimization: level-0
+            warnings: all-warnings
+          global:
+            output-debug-info: enable
+            use-microLIB: true
+          linker:
+            $outputTaskExcludes:
+              - .bin
+            misc-controls: --keep=*Handler
+            output-format: elf
+            ro-base: "0x0"
+            rw-base: "0x1FFF8000"
+            xo-base: ""
+        scatterFilePath: NewProject.sct
+        storageLayout:
+          RAM:
+            - id: 1
+              isChecked: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              noInit: false
+              tag: RAM
+            - id: 2
+              isChecked: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              noInit: false
+              tag: RAM
+            - id: 3
+              isChecked: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              noInit: false
+              tag: RAM
+            - id: 1
+              isChecked: true
+              mem:
+                size: "0x2f000"
+                startAddr: "0x1fff8000"
+              noInit: false
+              tag: IRAM
+            - id: 2
+              isChecked: false
+              mem:
+                size: "0x1000"
+                startAddr: "0x200f0000"
+              noInit: false
+              tag: IRAM
+          ROM:
+            - id: 1
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              tag: ROM
+            - id: 2
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              tag: ROM
+            - id: 3
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              tag: ROM
+            - id: 1
+              isChecked: true
+              isStartup: true
+              mem:
+                size: "0x80000"
+                startAddr: "0x0"
+              tag: IROM
+            - id: 2
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x3fc"
+                startAddr: "0x3000c00"
+              tag: IROM
+        useCustomScatterFile: false
+      AC6:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options: ""
+        scatterFilePath: <YOUR_SCATTER_FILE>.sct
+        storageLayout:
+          RAM:
+            - id: 1
+              isChecked: true
+              mem:
+                size: "0x5000"
+                startAddr: "0x20000000"
+              noInit: false
+              tag: IRAM
+          ROM:
+            - id: 1
+              isChecked: true
+              isStartup: true
+              mem:
+                size: "0x10000"
+                startAddr: "0x08000000"
+              tag: IROM
+        useCustomScatterFile: false
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options: ""
+        scatterFilePath: <YOUR_LINKER_SCRIPT>.lds
+        storageLayout:
+          RAM: []
+          ROM: []
+        useCustomScatterFile: true
+    uploadConfigMap:
+      JLink:
+        baseAddr: ""
+        bin: ""
+        cpuInfo:
+          cpuName: "null"
+          vendor: "null"
+        otherCmds: ""
+        proType: 1
+        speed: 8000
+      OpenOCD:
+        baseAddr: "0x08000000"
+        bin: ""
+        interface: cmsis-dap
+        target: stm32f1x
+      pyOCD:
+        baseAddr: "0x08000000"
+        bin: ""
+        config: .eide/newproject_debug.pyocd.yaml
+        otherCmds: ""
+        speed: 4M
+        targetName: cortex_m
+    uploader: pyOCD
+  NewProject_Release:
+    cppPreprocessAttrs:
+      defineList:
+        - HC32F460
+        - USE_DDL_DRIVER
+      incList:
+        - common
+        - source
+        - driver/inc
+        - .cmsis/include
+        - RTE/_NewProject_Release
+      libList: []
+    excludeList: []
+    settings:
+      debugger: cortex-debug
+    toolchain: AC5
+    toolchainConfigMap:
+      AC5:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options:
+          version: 4
+          afterBuildTasks: []
+          asm-compiler:
+            defines: []
+          beforeBuildTasks: []
+          c/cpp-compiler:
+            CXX_FLAGS: --diag_suppress=1 --diag_suppress=1295
+            C_FLAGS: --diag_suppress=1 --diag_suppress=1295
+            c99-mode: true
+            one-elf-section-per-function: true
+            optimization: level-3
+            optimize-for-time: true
+            warnings: all-warnings
+          global:
+            output-debug-info: enable
+            use-microLIB: true
+          linker:
+            $outputTaskExcludes:
+              - .bin
+            misc-controls: --keep=*Handler
+            output-format: elf
+            ro-base: "0x0"
+            rw-base: "0x1FFF8000"
+            xo-base: ""
+        scatterFilePath: NewProject.sct
+        storageLayout:
+          RAM:
+            - id: 1
+              isChecked: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              noInit: false
+              tag: RAM
+            - id: 2
+              isChecked: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              noInit: false
+              tag: RAM
+            - id: 3
+              isChecked: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              noInit: false
+              tag: RAM
+            - id: 1
+              isChecked: true
+              mem:
+                size: "0x2f000"
+                startAddr: "0x1fff8000"
+              noInit: false
+              tag: IRAM
+            - id: 2
+              isChecked: false
+              mem:
+                size: "0x1000"
+                startAddr: "0x200f0000"
+              noInit: false
+              tag: IRAM
+          ROM:
+            - id: 1
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              tag: ROM
+            - id: 2
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              tag: ROM
+            - id: 3
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x0"
+                startAddr: "0x0"
+              tag: ROM
+            - id: 1
+              isChecked: true
+              isStartup: true
+              mem:
+                size: "0x80000"
+                startAddr: "0x0"
+              tag: IROM
+            - id: 2
+              isChecked: false
+              isStartup: false
+              mem:
+                size: "0x3fc"
+                startAddr: "0x3000c00"
+              tag: IROM
+        useCustomScatterFile: false
+      AC6:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options: ""
+        scatterFilePath: <YOUR_SCATTER_FILE>.sct
+        storageLayout:
+          RAM:
+            - id: 1
+              isChecked: true
+              mem:
+                size: "0x5000"
+                startAddr: "0x20000000"
+              noInit: false
+              tag: IRAM
+          ROM:
+            - id: 1
+              isChecked: true
+              isStartup: true
+              mem:
+                size: "0x10000"
+                startAddr: "0x08000000"
+              tag: IROM
+        useCustomScatterFile: false
+      GCC:
+        archExtensions: ""
+        cpuType: Cortex-M4
+        floatingPointHardware: none
+        options: ""
+        scatterFilePath: <YOUR_LINKER_SCRIPT>.lds
+        storageLayout:
+          RAM: []
+          ROM: []
+        useCustomScatterFile: true
+    uploadConfigMap:
+      JLink:
+        baseAddr: ""
+        bin: ""
+        cpuInfo:
+          cpuName: "null"
+          vendor: "null"
+        otherCmds: ""
+        proType: 1
+        speed: 8000
+      OpenOCD:
+        baseAddr: "0x08000000"
+        bin: ""
+        interface: cmsis-dap
+        target: stm32f1x
+      pyOCD:
+        baseAddr: "0x08000000"
+        bin: ""
+        config: .eide/newproject_debug.pyocd.yaml
+        otherCmds: ""
+        speed: 4M
+        targetName: cortex_m
+    uploader: pyOCD
